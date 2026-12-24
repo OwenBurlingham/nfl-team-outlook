@@ -18,7 +18,7 @@ A website that rates every NFL team on where it stands now and where it's headed
 
 **Team strength** comes only from point spreads and moneylines, never final scores. Lines for this week's and next week's games count most. Lines from games already played count much less and fade quickly, but they're needed to compare teams whose upcoming games don't connect.
 
-**Production worth** ranks a player's season within his position, then prices it at what the contract with that same rank pays. A team's total for this season also subtracts dead money.
+**Production worth** counts how many veterans at a player's position outplayed him, then prices him at the veteran contract in that spot. Rookies are priced the same way but don't push veterans down, because the draft sets their pay. A team's total for this season also subtracts dead money.
 
 **Expected worth** projects next season from the last three years, playing time, age and a small injury adjustment. A cheap contract only counts for the seasons the team still controls the player.
 

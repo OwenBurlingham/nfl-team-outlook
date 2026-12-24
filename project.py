@@ -44,7 +44,7 @@ def season(y):
     a['perf']=a.vol*a.mult*17/a.tg
     a['age']=(pd.Timestamp(f'{y+1}-09-01')-pd.to_datetime(a.index.map(_pl.birth_date))).days/365.25;a['pick']=pd.Series(a.index.map(_pl.draft_pick),index=a.index).fillna(300).astype(float);a['exp']=y-pd.Series(a.index.map(_pl.rookie_season),index=a.index).fillna(y-5)
     return a
-P0=dict(w2=0.3,w3=0.3,kr=600,ka=17,krole=20,age=0.08,q=1,vp=0.15,risk=0.35,st=0,agep=0.03,yb=0.15,n1=16)  # tuned with tune.py on 2020-2022, tested on 2023-2025
+P0=dict(w2=0.3,w3=0.3,kr=600,ka=17,krole=20,age=0.08,q=1,vp=0.15,risk=0.35,st=0,agep=0.03,yb=0,n1=16)  # tuned with tune.py on 2020-2022, tested on 2023-2025
 def project(y,P=P0):
     """expected 17-game production next season, using seasons y-2..y only.
     Recent seasons set the level; total games over three seasons decide how far it is trusted.
@@ -60,13 +60,11 @@ def project(y,P=P0):
     best=np.max([np.where(f(x,'g')>=6,x['share'].fillna(0),0) for x in X],0)
     pr=np.where(o.exp<=2,P['vp']+.55*np.exp(-o.pick/60),P['vp']);pr=pr+P['st']*pv*np.maximum(0,best-pr);r=gn/(gn+P['krole']);o['role']=r*sh+(1-r)*pr
     sl=P['agep']*pv+P['age']*(1-pv);ag=np.where(qb,1,np.clip(1-sl*(o.age.fillna(27)-27),.4,1+P['yb']));o['agef']=ag;o['c']=np.where(o.rate>0,(vn/(vn+k))*f(X[0],'vol')*W[0]/vw.clip(lower=1)/o.rate,0);o['mult']=X[0]['mult'].fillna(0);o['healthy']=o.rate*o.role*ag*np.where(qb,36,62)*17;o['proj']=o.rate*o.role*o.avail*ag*np.where(qb,36,62)*17;return o
-def price(perf,pos,mk):
-    r=perf.groupby(pos).rank(ascending=False,method='first').astype(int);return pd.Series([mk[p][min(i-1,len(mk[p])-1)] for i,p in zip(r,pos)],index=perf.index)
-def evaluate(y,mk,P=P0):
-    o=project(y,P);prev=season(y-1).reindex(o.index);n=season(y+1)
-    keep=(o.sn>=200)|(prev.sn.fillna(0)>=300);o=o[keep].copy();o['next']=n.perf.reindex(o.index).fillna(0)
-    o['pace']=o.perf*o.tg/(o.tg-o.inj).clip(lower=1);o['hurt']=(o.inj>=6);r=[];pw=price(prev.perf.reindex(o.index).fillna(0),o.pos,mk);pk=prev.perf.reindex(o.index).fillna(0).groupby(o.pos).rank(ascending=False);o['star']=o.hurt&(pk<=32)&(pk>0)
-    act=price(o.next,o.pos,mk)
-    for m in('perf','pace','proj'):
-        e=(price(o[m],o.pos,mk)-act);rh=np.mean([o[o.pos==p][[m,'next']].corr('spearman').iloc[0,1] for p in o.pos.unique()]);h=o.hurt;st=o.star;r.append((y,m,int(st.sum()),act[st].mean(),price(o[m],o.pos,mk)[st].mean(),e[st].abs().mean(),len(o),rh,e.abs().mean(),int(h.sum()),e[h].abs().mean(),e[h].mean(),o[h][[m,'next']].rank().corr().iloc[0,1]))
-    return pd.DataFrame(r,columns='yr method n_star star_actual star_pred mae_star n rho mae n_hurt mae_hurt bias_hurt rho_hurt'.split())
+def price(perf,pos,mk,vet):
+    """Worth = pay of the veteran contract at the player's place among VETERANS only.
+    mk[pos] is the list of veteran pay, high to low. Rookies are priced by it but never push a veteran down."""
+    out=pd.Series(0.,index=perf.index)
+    for p in pos.unique():
+        m=pos==p;x=perf[m];v=np.sort(x[vet[m]].values)[::-1];L=mk[p]
+        r=np.searchsorted(-v,-x.values,side='left');out[m]=[L[min(int(k),len(L)-1)] for k in r]
+    return out

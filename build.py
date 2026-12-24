@@ -120,34 +120,35 @@ ap=pd.read_csv('data/adv_pass.csv');ap=ap[ap.season==SEASON].copy();ap['team']=a
 pp=ap.groupby('team').apply(lambda d:d.times_pressured.sum()/d.pass_attempts.sum());ar=pd.read_csv('data/adv_rush.csv');ar=ar[(ar.season==SEASON)&(ar.pos!='QB')].copy();ar['tm']=ar.tm.replace(dict(LAR='LA',GNB='GB',KAN='KC',LVR='LV',NOR='NO',NWE='NE',SFO='SF',TAM='TB'));rb=ar[ar.tm.isin(teams)].groupby('tm').apply(lambda d:d.ybc.sum()/d.att.sum())
 z=lambda s:(s-s.mean())/s.std();ol=(-z(pp)+z(rb))/2;print('OL teams',len(ol.dropna()))
 m=P.pos.isin(['OT','IOL']);P.loc[m,'eff']=P.team[m].map(ol);P.loc[m,'perf']=P.sn[m]*(1+.2*P.eff[m])
-P['val']=0.;mk={}
-for pos in P.pos.unique():
-    c=k[(k.position.map(G)==pos)];vet=c[~((c.years==4)&(c.year_signed>=2023)&(c.apy<14)&c.player.isin(allk[(allk.year_signed>=2023)].player)&c.gsis_id.isin(ro[ro.entry_year>=2023].gsis_id))].apy.sort_values(ascending=False).values
-    mk[pos]=[round(float(x),2) for x in vet[:130]]
-    m=(P.pos==pos);q=P[m].perf.rank(ascending=False,method='first').astype(int).values-1
-    val=np.array([vet[min(i,len(vet)-1)] for i in q]);P.loc[m,'val']=np.where(P.sn[m]<100,np.minimum(val,1.0),val)
-    P.loc[m,'rk']=q+1
+import project as pj
+ent_=ro.drop_duplicates('gsis_id').set_index('gsis_id').entry_year
+# still on the first contract signed as a rookie (drafted or undrafted): pay set by the draft, not the market
+P['vet']=~((P.year_signed==P.gsis_id.map(ent_))&(P.year_signed>=SEASON-4)&(P.years>=3))
+mk={p:[round(float(x),2) for x in np.sort(P[(P.pos==p)&P.vet].apy.values)[::-1]] for p in P.pos.unique()}
+cap1=lambda v:np.where(P.sn<100,np.minimum(v,1.),v)
+P['val']=cap1(pj.price(P.perf,P.pos,mk,P.vet));P['rk']=P.groupby('pos').perf.rank(ascending=False,method='first')
 # linemen: price with and without credit for the team's line, use the midpoint, keep both as a range
 OL=P.pos.isin(['OT','IOL'])
 for c in('t1','l1','h1','t2','l2','h2'):P[c]='' if c[0]=='t' else 0.
-def rng_(pos,a,b,cap):
-    L=mk[pos];ra=a.rank(ascending=False,method='first').astype(int);rb=b.rank(ascending=False,method='first').astype(int)
-    pa=np.array([L[min(i-1,len(L)-1)] for i in ra]);pb=np.array([L[min(i-1,len(L)-1)] for i in rb]);pa=np.where(cap,np.minimum(pa,1.),pa);pb=np.where(cap,np.minimum(pb,1.),pb)
-    tier=[f'{min(x,y)}–{max(x,y)}' if x!=y else str(x) for x,y in zip(ra,rb)];return tier,np.minimum(pa,pb),np.maximum(pa,pb)
-for pos in('OT','IOL'):
-    m=P.pos==pos;t_,lo_,hi_=rng_(pos,P[m].perf,P[m].sn,P[m].sn<100);P.loc[m,'t1']=t_;P.loc[m,'l1']=lo_;P.loc[m,'h1']=hi_;P.loc[m,'val']=(lo_+hi_)/2;P.loc[m,'rk']=P[m].val.rank(ascending=False,method='first')
+def rng_(a,b,cap,n,val,rk):
+    OL=P.pos.isin(['OT','IOL'])
+    pa,pb=pj.price(P[a],P.pos,mk,P.vet),pj.price(P[b],P.pos,mk,P.vet)
+    if cap:pa,pb=cap1(pa),cap1(pb)
+    ra,rb=[P.groupby('pos')[c].rank(ascending=False,method='first').astype(int) for c in(a,b)]
+    lo,hi=np.minimum(pa,pb),np.maximum(pa,pb);P.loc[OL,f't{n}']=[f'{min(x,y)}–{max(x,y)}' if x!=y else str(x) for x,y in zip(ra[OL],rb[OL])]
+    P.loc[OL,f'l{n}']=lo[OL];P.loc[OL,f'h{n}']=hi[OL];P.loc[OL,val]=((lo+hi)/2)[OL];P.loc[OL,rk]=P[OL].groupby('pos')[val].rank(ascending=False,method='first')
+rng_('perf','sn',True,1,'val','rk')
 P['sur']=P.val-P.apy
 # ---- expected going forward, and injuries
-import project as pj
 E_=pj.project(SEASON);P=P.drop_duplicates('gsis_id').set_index('gsis_id',drop=False)
 for c in('proj','c','mult','healthy','inj'):P[c]=E_[c].reindex(P.index).fillna(0)
-P['ew']=0.;P['erk']=0;P['lost']=0.
-for pos in P.pos.unique():
-    m=P.pos==pos;q=P[m].proj.rank(ascending=False,method='first').astype(int)-1;L=mk[pos];P.loc[m,'ew']=[L[min(i,len(L)-1)] for i in q];P.loc[m,'erk']=q+1
-    ss=np.sort(P[m].proj.values)[::-1];P.loc[m,'lost']=[L[min(int((ss>h).sum()),len(L)-1)]*n/played_g if n else 0. for h,n,played_g in zip(P[m].healthy,P[m].inj,[E_.tg.iloc[0]]*int(m.sum()))]
+P['ew']=pj.price(P.proj,P.pos,mk,P.vet);P['erk']=P.groupby('pos').proj.rank(ascending=False,method='first').astype(int)
+# value lost to injury: worth if healthy, times the share of the season missed
+def at(x,pos):
+    v=np.sort(P[(P.pos==pos)&P.vet].proj.values)[::-1];L=mk[pos];return L[min(int((v>x).sum()),len(L)-1)]
+tg_=E_.tg.iloc[0];P['lost']=[at(h,p)*n/tg_ if n else 0. for h,p,n in zip(P.healthy,P.pos,P.inj)]
 pj.LINE=0;pj.season.cache_clear();P['proj0']=pj.project(SEASON).proj.reindex(P.index).fillna(0);pj.LINE=.2;pj.season.cache_clear()
-for pos in('OT','IOL'):
-    m=P.pos==pos;t_,lo_,hi_=rng_(pos,P[m].proj,P[m].proj0,np.zeros(m.sum(),bool));P.loc[m,'t2']=t_;P.loc[m,'l2']=lo_;P.loc[m,'h2']=hi_;P.loc[m,'ew']=(lo_+hi_)/2;P.loc[m,'erk']=P[m].ew.rank(ascending=False,method='first').astype(int)
+rng_('proj','proj0',False,2,'ew','erk')
 rw=pd.read_csv(f'data/rw{SEASON}.csv',low_memory=False);rw=rw.sort_values('week').drop_duplicates('gsis_id',keep='last').set_index('gsis_id')
 # ---- seasons of team control after this one (2027-2029), and what each costs
 HZ=[SEASON+1,SEASON+2,SEASON+3]
@@ -174,7 +175,7 @@ def cutcost(i):
     h={int(y['year']):y for y in (kc.season_history[i] if kc.season_history[i] is not None else []) if y['year'] and str(y['year']).isdigit()};f=lambda y,c:float(h.get(y,{}).get(c) or 0);ys=[y for y in h if y>SEASON]
     u=max(0,sum(f(y,'cap_number')-f(y,'cash_paid') for y in ys));n=SEASON+1
     return [round(x,3) for x in (f(n,'cap_number'),u,f(n,'guaranteed_salary'),sum(f(y,'guaranteed_salary') for y in ys if y>n),min(u,f(n,'prorated_bonus')))]
-P['ctl']=[control(i)+[cutcost(i)] for i in P.index];print(P.ctl.map(lambda x:(x[0],x[1])).value_counts())
+P['ctl']=[control(i)+[cutcost(i),int(P.vet[i])] for i in P.index];print(P.ctl.map(lambda x:(x[0],x[1])).value_counts())
 P['ir']=[(rw.status.get(i)=='RES') and (rw.status_description_abbr.get(i) in pj.INJ) for i in P.index]
 ij=pd.read_csv(f'data/inj{SEASON}.csv');ij=ij[ij.report_primary_injury.notna()&(ij.report_status.isin(['Out','Doubtful']))].sort_values('week').drop_duplicates('gsis_id',keep='last').set_index('gsis_id').report_primary_injury
 P['part']=[str(ij.get(i,'')).split(',')[0] for i in P.index]

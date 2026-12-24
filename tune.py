@@ -3,7 +3,7 @@ import project as p,json,pandas as pd,numpy as np
 mk=json.load(open('site/data.json'))['market']
 def frame(m,P,y):
     o=m.project(y,P);n=m.season(y+1);a=[m.season(k).perf.reindex(o.index).fillna(0) for k in(y,y-1)];k=(o.sn>=200)|(m.season(y-1).sn.reindex(o.index).fillna(0)>=300);o['nx']=n.perf.reindex(o.index).fillna(0);o['bk']=pd.concat(a,axis=1).max(axis=1).groupby(o.pos).rank(ascending=False);o=o[k].copy()
-    o['p']=m.price(o.proj,o.pos,mk);o['a']=m.price(o.nx,o.pos,mk);o['y']=y;return o
+    o['p']=m.price(o.proj,o.pos,mk,o.exp>=4);o['a']=m.price(o.nx,o.pos,mk,o.exp>=3);o['y']=y;return o
 def ev(m,P,ys):
     R=pd.concat([frame(m,P,y) for y in ys]);S=R[R.bk<=32];nq=S[S.pos!='QB'];H=S[S.inj>=6];rho=np.mean([d[['proj','nx']].corr('spearman').iloc[0,1] for _,d in R.groupby(['y','pos'])]);rs=np.mean([d[['proj','nx']].corr('spearman').iloc[0,1] for _,d in S.groupby('pos')])
     g=lambda d:(round(d.p.mean(),1),round(d.a.mean(),1));return dict(rho=round(rho,3),mae=round((R.p-R.a).abs().mean(),3),rho_star=round(rs,3),mae_star=round((S.p-S.a).abs().mean(),2),young=g(nq[nq.age<=25]),mid=g(nq[nq.age.between(27,30)]),old31=g(nq[nq.age.between(31,33)]),old33=g(nq[nq.age>33]),hurt=g(H),hurt_mae=round((H.p-H.a).abs().mean(),2))
