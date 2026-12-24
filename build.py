@@ -214,7 +214,7 @@ for t in teams:
     pc=np.array([v_ for v_ in pr3[t]]);tr3=float(np.dot(pc[:3],[.2,.3,.5]))
     out.append(dict(t=t,name=tc.team_name[t],nick=tc.team_nick[t],conf=tc.team_conf[t],div=tc.team_division[t],c=tc.team_color[t],c2=tc.team_color2[t],
      r=round(R[i],2),o=round(O[i],1),d=round(D[i],1),trend=trend[t],rec=wl[t][-1],wl=wl[t],pr=pr3[t],track=round(tr3,2),xw=round(W[:,i].mean(),1),po=round(100*po[:,i].mean(),1),dw=round(100*win_div[:,i].mean(),1),sb=round(100*(sb==i).mean(),1),
-     cap=round(CAP[t][0]/1e6,1),rest=round(CAP[t][1]/1e6,1),paid=round(tm.paid[t],1),val=round(tm.val[t],1),sur=round(tm.sur[t],1),
+     cap=round(CAP[t][0]/1e6,1),rest=round(CAP[t][1]/1e6,1),d26=DEAD[t][0],d27=DEAD[t][1],paid=round(tm.paid[t],1),val=round(tm.val[t],1),sur=round(tm.sur[t],1),
      dc=round(capv[t]/top*100),picks=sorted(picks[t],key=lambda x:(x['r'],x['p'])),slot=round(slot[:,i].mean(),1),dr=dr[t],
      fa=[[x.full_name,x.pos,round(x.ew,1),round(x.apy,1)] for x in fa.head(5).itertuples()],faval=round(fa.val.sum(),1)))
 print(P.groupby('pos').agg(n=('apy','size'),apy=('apy','sum'),val=('val','sum')))

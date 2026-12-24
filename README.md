@@ -18,7 +18,7 @@ A website that rates every NFL team on where it stands now and where it's headed
 
 **Team strength** comes only from point spreads and moneylines, never final scores. Lines for this week's and next week's games count most. Lines from games already played count much less and fade quickly, but they're needed to compare teams whose upcoming games don't connect.
 
-**Production worth** ranks a player's season within his position, then prices it at what the contract with that same rank pays.
+**Production worth** ranks a player's season within his position, then prices it at what the contract with that same rank pays. A team's total for this season also subtracts dead money.
 
 **Expected worth** projects next season from the last three years, playing time, age and a small injury adjustment. A cheap contract only counts for the seasons the team still controls the player.
 
@@ -47,7 +47,7 @@ The sportsbooks are still better, so this is a ranking tool and not a betting ed
 
 GitHub rebuilds the site every Tuesday morning. If an update fails or the data looks wrong, the last good version stays up.
 
-Three things have no free feed and are updated by hand in `manual_inputs.py`: 2027 cap space, traded draft picks and retired players. Change `CAP_DATE` in the same file when you update them. Saving the file on GitHub rebuilds the site.
+Four things have no free feed and are updated by hand in `manual_inputs.py`: 2027 cap space, dead money, traded draft picks and retired players. Change `CAP_DATE` in the same file when you update them. Saving the file on GitHub rebuilds the site.
 
 ## Setup
 
@@ -73,7 +73,7 @@ Then open http://localhost:8000.
 | `project.py` | Expected worth projection and its test |
 | `build.py` | Season simulation, contract values, draft grades and the site's data |
 | `ol_test.py` | Measures how much teams pay linemen for being on a good line |
-| `manual_inputs.py` | Cap space, traded picks and retired players |
+| `manual_inputs.py` | Cap space, dead money, traded picks and retired players |
 | `refresh.sh` | Downloads the data and rebuilds everything |
 | `check.py` | Stops a bad update from going live |
 | `site/` | The website |
@@ -86,7 +86,7 @@ To retune `project.py`, first run `HISTORY_FROM=2018 bash refresh.sh`.
 ## Data sources
 
 - [nflverse](https://github.com/nflverse/nflverse-data) for lines, scores, stats, snaps, rosters, injuries, contracts and draft history. It draws on Pro Football Reference and Over the Cap.
-- [Over the Cap](https://overthecap.com) for 2027 cap space.
+- [Over the Cap](https://overthecap.com) for 2027 cap space and dead money.
 - [Wikipedia](https://en.wikipedia.org/wiki/2027_NFL_draft) for traded 2027 picks.
 
 Each source has its own terms. Check them before using this project commercially.

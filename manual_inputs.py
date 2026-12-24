@@ -12,3 +12,6 @@ BEST_OF=('DAL','GB','NYJ','DAL')
 # Players still on a roster who have retired: removed from rankings and future pay
 RETIRED={'00-0030561'}   # Lane Johnson, PHI, announced October 2026
 CAP_DATE='December 23, 2026'   # when CAP and TRADED were last checked
+# Dead money on the books for players no longer on the team: (2026, 2027), $M. Source: Over the Cap salary cap space page
+DEAD={'TEN':(67.13,28.07),'IND':(76.83,42.65),'DET':(35.26,2.15),'ATL':(82.02,26.46),'SF':(61.35,19.40),'LAC':(14.89,.90),'WAS':(29.51,.31),'DAL':(53.08,3.12),'TB':(21.45,1.01),'SEA':(8.85,.93),'CLE':(123.05,51.66),'NYJ':(121.01,.04),'NE':(64.97,8.09),'LV':(62.12,.46),'PIT':(48.61,.69),'DEN':(15.39,5.04),'CIN':(14.48,.37),'NO':(129.59,20.48),'GB':(51.43,9.96),'PHI':(95.01,62.70),'MIN':(65.01,16.01),'JAX':(63.26,.76),'ARI':(110.0,22.65),'NYG':(50.35,3.12),'BUF':(52.33,.46),'BAL':(23.81,.73),'CAR':(30.45,.49),'HOU':(77.85,.64),'MIA':(193.46,57.13),'LA':(15.70,2.70),'CHI':(31.02,.37),'KC':(18.16,.09)}
+assert len(DEAD)==32 and len(CAP)==32
