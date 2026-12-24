@@ -19,6 +19,7 @@ def fit(d,now,hl,gap,teams,ridge=.05,ycol='y'):
     """returns rating (points vs average), hfa"""
     ix={t:i for i,t in enumerate(teams)};n=len(teams)
     age=np.maximum(0,now-d.t.values); w=.5**(age/hl)
+    if 'wt' in d: w=w*d.wt.values
     X=np.zeros((len(d),n+1));r=np.arange(len(d))
     X[r,d.home_team.map(ix)]=1;X[r,d.away_team.map(ix)]=-1;X[:,n]=1-d.neutral.values
     A=(X*w[:,None]).T@X+np.eye(n+1)*ridge
@@ -43,6 +44,22 @@ def backtest(g,seasons,hl,gap,mlw,resw,scores=False,minwk=2):
     return pd.concat(out)
 def score(o): return dict(n=len(o),mae=round(abs(o.p-o.m).mean(),3),rmse_line=round(((o.p-o.line)**2).mean()**.5,3),line_mae=round(abs(o.line-o.m).mean(),3),
     win=round(((o.p>0)==(o.m>0))[o.m!=0].mean(),4),line_win=round(((o.line>0)==(o.m>0))[(o.m!=0)&(o.line!=0)].mean(),4))
+PAST=.2   # a played game's line counts this much next to an upcoming one, before fading further
+def lines_at(g,now):
+    """What the rankings use at one moment: lines for this week and next, plus older lines as a faint anchor. No scores."""
+    d=g[g.y.notna()&(g.t<=now+1)&(g.t>now-60)].copy();d['wt']=np.where(d.t>=now,1.,PAST);return d
+def backtest_live(g,seasons,gap=8,hl=3,scores=False):
+    """Predict games two weeks ahead, the first ones whose own line the rating has not seen."""
+    teams=sorted(g.home_team.unique());ix={t:i for i,t in enumerate(teams)};g=g.copy();g['t']=clock(g.season,g.week,gap);g['y']=.5*g.spread_line+.5*g.mlm;out=[]
+    for s in seasons:
+        for w in range(3,17):
+            q=g[(g.season==s)&(g.week==w+2)&g.margin.notna()&g.y.notna()]
+            if not len(q):continue
+            now=clock(s,w,gap);d=lines_at(g,now)
+            if scores:d=g[(g.t<now)&(g.t>now-60)&g.margin.notna()].assign(y=lambda x:x.margin)
+            R,h=fit(d,now,12 if scores else hl,gap,teams);p=R[q.home_team.map(ix)]-R[q.away_team.map(ix)]+h*(1-q.neutral)
+            out.append(pd.DataFrame(dict(p=p.values,line=q.spread_line.values,m=q.margin.values)))
+    return pd.concat(out)
 if __name__=='__main__':
     g,s=load();print('sigma',s)
     tr=range(2010,2020);best=None

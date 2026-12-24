@@ -3,31 +3,30 @@ warnings.filterwarnings('ignore')
 from power import *
 from manual_inputs import *
 from scipy.optimize import curve_fit
-HL,GAP,RW=3,8,.2; SEASON=2026
+HL,GAP=3,8; SEASON=2026
 rng=np.random.default_rng(7)
 g,sig=load(); teams=sorted(g.home_team.unique()); ix={t:i for i,t in enumerate(teams)}
 tc=pd.read_csv('data/tc.csv').set_index('team_abbr')
-g['t']=clock(g.season,g.week,GAP); base=.5*g.spread_line+.5*g.mlm; g['y']=base+RW*(g.margin.fillna(base)-base)
-cur=g[g.season==SEASON]; played=int(cur[cur.margin.notna()].week.max()); now=clock(SEASON,played+1,GAP)
-def rate(now,ycol='y',src=None):
-    d=(g if src is None else src);d=d[d[ycol].notna()&(d.t<=now+1)&(d.t>now-60)];d=d[(d.margin.notna())|(d.t>=now)]
-    return fit(d,now,HL,GAP,teams,ycol=ycol)
+g['t']=clock(g.season,g.week,GAP); g['y']=.5*g.spread_line+.5*g.mlm
+cur=g[g.season==SEASON]; todo=cur[cur.margin.isna()];played=(int(todo.week.min()) if len(todo) else int(cur.week.max())+1)-1   # last finished week
+now=clock(SEASON,played+1,GAP)
+def rate(now): return fit(lines_at(g,now),now,HL,GAP,teams)
 R,H=rate(now)
 # offence / defence split from totals
 def split(now):
-    d=g[g.total_line.notna()&g.y.notna()&(g.t<=now+1)&(g.t>now-60)];n=len(teams);X=np.zeros((2*len(d),2*n+2));r=np.arange(len(d));h=d.home_team.map(ix).values;a=d.away_team.map(ix).values
-    m=d.y.values;tot=d.total_line+RW*((d.home_score+d.away_score).fillna(d.total_line)-d.total_line)
+    d=lines_at(g[g.total_line.notna()],now);n=len(teams);X=np.zeros((2*len(d),2*n+2));r=np.arange(len(d));h=d.home_team.map(ix).values;a=d.away_team.map(ix).values
+    m=d.y.values;tot=d.total_line
     X[r,h]=1;X[r,n+a]=-1;X[r,2*n]=1;X[r,2*n+1]=.5*(1-d.neutral);k=len(d);X[k+r,a]=1;X[k+r,n+h]=-1;X[k+r,2*n]=1;X[k+r,2*n+1]=-.5*(1-d.neutral)
-    y=np.r_[(tot+m)/2,(tot-m)/2];w=np.tile(.5**(np.maximum(0,now-d.t.values)/HL),2);P=np.eye(2*n+2)*.05;P[2*n,2*n]=0
+    y=np.r_[(tot+m)/2,(tot-m)/2];w=np.tile(.5**(np.maximum(0,now-d.t.values)/HL)*d.wt.values,2);P=np.eye(2*n+2)*.05;P[2*n,2*n]=0
     b=np.linalg.solve((X*w[:,None]).T@X+P,(X*w[:,None]).T@y);return b[:n]-b[:n].mean(),b[n:2*n]-b[n:2*n].mean()
 O,D=split(now)
 trend={t:[] for t in teams}
 for wk in range(1,played+1):
-    d=g[(g.t<=clock(SEASON,wk,GAP))];r,_=fit(d[d.y.notna()&(d.t>clock(SEASON,wk,GAP)-60)],clock(SEASON,wk,GAP),HL,GAP,teams)
+    r,_=rate(clock(SEASON,wk,GAP))
     for t in teams:trend[t].append(round(r[ix[t]],1))
 for t in teams:trend[t].append(round(R[ix[t]],1))
-test=score(backtest(g.drop(columns=['t','y']),range(2020,2027),HL,GAP,.5,RW)); base_s=score(backtest(g.drop(columns=['t','y']),range(2020,2027),12,4,.5,0,scores=True)); base_l=score(backtest(g.drop(columns=['t','y']),range(2020,2027),HL,GAP,.5,0))
-print('HELD OUT',test,'\nscores',base_s,'\nlines only',base_l,'hfa',H)
+test=score(backtest_live(g,range(2020,2027)));base_s=score(backtest_live(g,range(2020,2027),scores=True))
+print('HELD OUT',test,'\nscores',base_s,'hfa',H)
 # ---- season simulation
 N=20000; conf=np.array([tc.team_conf[t]=='AFC' for t in teams]);divs=[tc.team_division[t] for t in teams];dv=np.array([sorted(set(divs)).index(x) for x in divs])
 W=np.zeros((N,32));CW=np.zeros((N,32));DW=np.zeros((N,32));Gm=np.zeros(32);CG=np.zeros(32);DG=np.zeros(32)

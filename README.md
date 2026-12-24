@@ -16,7 +16,7 @@ A website that rates every NFL team on where it stands now and where it's headed
 
 ## How the ratings work
 
-**Team strength** comes from point spreads and moneylines, with recent games counting most. Each game is then moved 20% of the way toward the actual score.
+**Team strength** comes only from point spreads and moneylines, never final scores. Lines for this week's and next week's games count most. Lines from games already played count much less and fade quickly, but they're needed to compare teams whose upcoming games don't connect.
 
 **Production worth** ranks a player's season within his position, then prices it at what the contract with that same rank pays.
 
@@ -26,13 +26,13 @@ A website that rates every NFL team on where it stands now and where it's headed
 
 ## How accurate it is
 
-Average miss when predicting the final margin of 1,805 games from 2020 to 2026. The settings were chosen on earlier seasons.
+Average miss when predicting the final margin of 1,398 games from 2020 to 2026, two weeks ahead of time.
 
 | Method | Average miss |
 |---|---|
-| Sportsbook closing line | 9.73 points |
-| This model | 10.03 points |
-| Ratings from scores alone | 10.34 points |
+| Sportsbook closing line | 9.76 points |
+| This model | 10.14 points |
+| Ratings from scores alone | 10.42 points |
 
 The sportsbooks are still better, so this is a ranking tool and not a betting edge.
 
