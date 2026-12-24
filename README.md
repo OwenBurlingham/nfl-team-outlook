@@ -45,7 +45,7 @@ The sportsbooks are still better, so this is a ranking tool and not a betting ed
 
 ## Updates
 
-GitHub rebuilds the site every Tuesday and Friday morning. If an update fails or the data looks wrong, the last good version stays up.
+GitHub rebuilds the site every Tuesday morning. If an update fails or the data looks wrong, the last good version stays up.
 
 Three things have no free feed and are updated by hand in `manual_inputs.py`: 2027 cap space, traded draft picks and retired players. Change `CAP_DATE` in the same file when you update them. Saving the file on GitHub rebuilds the site.
 

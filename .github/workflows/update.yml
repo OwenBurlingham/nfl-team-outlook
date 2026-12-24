@@ -2,7 +2,6 @@ name: Update site
 on:
   schedule:
     - cron: "17 14 * * 2"   # Tuesday morning US time, after Monday night's game
-    - cron: "17 14 * * 5"   # Friday morning, for new lines and injury reports
   workflow_dispatch:         # adds a "Run workflow" button
   push:
     branches: [main]
