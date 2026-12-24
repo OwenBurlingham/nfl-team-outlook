@@ -1,1 +1,82 @@
-# nfl-team-outlook
+NFL team outlook
+
+A website that rates every NFL team on where it stands now and where it's headed, using betting lines, contracts, player production and draft history.
+
+What's on the site
+Rankings: how many points better or worse each team is than an average team, plus playoff and title odds and a matchup predictor.
+Outlook: a two-to-three-year score that blends current strength, contract value, cap space, draft capital, past results and drafting record. You can change the weights.
+Money: what each player is paid compared with what his production is worth, this season and going forward.
+Draft: how every pick since 2016 has done compared with what his draft slot usually produces.
+Teams: one page for each team.
+Be the GM: cut, trade, re-sign or add players and see what it does to a team.
+How it works: the full method, with its weak spots.
+How the ratings work
+
+Team strength comes from point spreads and moneylines, with recent games counting most. Each game is then moved 20% of the way toward the actual score.
+
+Production worth ranks a player's season within his position, then prices it at what the contract with that same rank pays.
+
+Expected worth projects next season from the last three years, playing time, age and a small injury adjustment. A cheap contract only counts for the seasons the team still controls the player.
+
+Draft grades compare each player's career value with the usual result for his draft slot.
+
+How accurate it is
+
+Average miss when predicting the final margin of 1,805 games from 2020 to 2026. The settings were chosen on earlier seasons.
+
+Method	Average miss
+Sportsbook closing line	9.73 points
+This model	10.03 points
+Ratings from scores alone	10.34 points
+
+The sportsbooks are still better, so this is a ranking tool and not a betting edge.
+
+Known limits
+PFF grades are paid data and aren't included. Subscribers can add their own files on the Money page, and those files stay in the browser.
+Offensive linemen show a range, because public data can't separate a lineman from his line.
+Expected worth can't see how serious an injury is.
+The GM tab doesn't cover restructures, extensions or fifth-year option decisions.
+Updates
+
+GitHub rebuilds the site every Tuesday and Friday morning. If an update fails or the data looks wrong, the last good version stays up.
+
+Three things have no free feed and are updated by hand in manual_inputs.py: 2027 cap space, traded draft picks and retired players. Change CAP_DATE in the same file when you update them. Saving the file on GitHub rebuilds the site.
+
+Setup
+Put these files in a public GitHub repository, including the .github folder.
+In Settings > Pages, set Source to GitHub Actions.
+In the Actions tab, open Update site and press Run workflow.
+
+To run it on your own computer:
+
+bash
+pip install -r requirements.txt
+bash refresh.sh
+python3 -m http.server -d site
+
+Then open http://localhost:8000.
+
+Files
+File	What it does
+power.py	Team ratings and their accuracy test
+project.py	Expected worth projection and its test
+build.py	Season simulation, contract values, draft grades and the site's data
+ol_test.py	Measures how much teams pay linemen for being on a good line
+manual_inputs.py	Cap space, traded picks and retired players
+refresh.sh	Downloads the data and rebuilds everything
+check.py	Stops a bad update from going live
+site/	The website
+.github/workflows/update.yml	The update schedule
+
+To retune project.py, first run HISTORY_FROM=2018 bash refresh.sh.
+
+New season: the code is set to 2026. For 2027, change SEASON in build.py, along with the season years and file names in build.py, project.py, refresh.sh and site/index.html, then update manual_inputs.py.
+
+Data sources
+nflverse for lines, scores, stats, snaps, rosters, injuries, contracts and draft history. It draws on Pro Football Reference and Over the Cap.
+Over the Cap for 2027 cap space.
+Wikipedia for traded 2027 picks.
+
+Each source has its own terms. Check them before using this project commercially.
+
+This is an independent project. It isn't affiliated with the NFL, its teams, PFF or any sportsbook.
