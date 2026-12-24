@@ -70,8 +70,9 @@ Then open http://localhost:8000.
 | File | What it does |
 |---|---|
 | `power.py` | Team ratings and their accuracy test |
-| `project.py` | Expected worth projection and its test |
+| `project.py` | Expected worth projection |
 | `build.py` | Season simulation, contract values, draft grades and the site's data |
+| `tune.py` | Retunes the expected worth projection |
 | `ol_test.py` | Measures how much teams pay linemen for being on a good line |
 | `manual_inputs.py` | Cap space, dead money, traded picks and retired players |
 | `refresh.sh` | Downloads the data and rebuilds everything |
@@ -79,7 +80,7 @@ Then open http://localhost:8000.
 | `site/` | The website |
 | `.github/workflows/update.yml` | The update schedule |
 
-To retune `project.py`, first run `HISTORY_FROM=2018 bash refresh.sh`.
+To retune `project.py`, run `HISTORY_FROM=2018 bash refresh.sh`, then `python3 tune.py`, and copy the winning settings into `P0`.
 
 **New season:** the code is set to 2026. For 2027, change `SEASON` in `build.py`, along with the season years and file names in `build.py`, `project.py`, `refresh.sh` and `site/index.html`, then update `manual_inputs.py`.
 

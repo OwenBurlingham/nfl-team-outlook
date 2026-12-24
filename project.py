@@ -44,7 +44,7 @@ def season(y):
     a['perf']=a.vol*a.mult*17/a.tg
     a['age']=(pd.Timestamp(f'{y+1}-09-01')-pd.to_datetime(a.index.map(_pl.birth_date))).days/365.25;a['pick']=pd.Series(a.index.map(_pl.draft_pick),index=a.index).fillna(300).astype(float);a['exp']=y-pd.Series(a.index.map(_pl.rookie_season),index=a.index).fillna(y-5)
     return a
-P0=dict(w2=0.3,w3=0.15,kr=600,ka=17,krole=20,age=0.06,q=0.75,vp=0.15,risk=.35,st=0.0)  # tuned on 2020-2022 seasons, tested on 2023-2025
+P0=dict(w2=0.3,w3=0.3,kr=600,ka=17,krole=20,age=0.08,q=1,vp=0.15,risk=0.35,st=0,agep=0.03,yb=0.15,n1=16)  # tuned with tune.py on 2020-2022, tested on 2023-2025
 def project(y,P=P0):
     """expected 17-game production next season, using seasons y-2..y only.
     Recent seasons set the level; total games over three seasons decide how far it is trusted.
@@ -53,11 +53,13 @@ def project(y,P=P0):
     X=[s.reindex(ids) for s in S];f=lambda x,c:x[c].fillna(0);W=[w*np.where(f(x,'inj')>=6,P['q'],1) for w,x in zip([1,P['w2'],P['w3']],X)]
     qb=o.pos=='QB';vw=sum(w*f(x,'vol') for w,x in zip(W,X));vn=sum(f(x,'vol') for x in X)
     m=sum(w*f(x,'vol')*x['mult'].fillna(0) for w,x in zip(W,X))/vw.clip(lower=1);k=np.where(qb,P['kr']/2,P['kr']);r=vn/(vn+k);o['rate']=r*m+(1-r)*np.where(qb,.10,.95)
+    U=[1,.7,.5];mi=sum(w*f(x,'inj') for w,x in zip(U,X));tot=mi+sum(w*f(x,'g') for w,x in zip(U,X));o['avail']=.87-P['risk']*((mi+P['ka']*.13)/(tot+P['ka'])-.13)  # risk=.35 matches how weakly past injuries predict future ones; 0 = same risk for everyone
+    # proven = 1 for anyone ranked in the top n1 at his position in one of the last three seasons, fading to 0 at twice that rank
+    rk=np.min([f(x,'perf').where(f(x,'perf')>0,-1).groupby(o.pos).rank(ascending=False).where(f(x,'perf')>0,999) for x in X],0);pv=np.clip(2-rk/P['n1'],0,1);o['proven']=pv
     gw=sum(w*f(x,'g') for w,x in zip(W,X));gn=sum(f(x,'g') for x in X);sh=sum(w*f(x,'g')*x['share'].fillna(0) for w,x in zip(W,X))/gw.clip(lower=.1)
     best=np.max([np.where(f(x,'g')>=6,x['share'].fillna(0),0) for x in X],0)
-    pr=np.where(o.exp<=2,P['vp']+.55*np.exp(-o.pick/60),P['vp']);pr=pr+P['st']*np.maximum(0,best-pr);r=gn/(gn+P['krole']);o['role']=r*sh+(1-r)*pr
-    U=[1,.7,.5];mi=sum(w*f(x,'inj') for w,x in zip(U,X));tot=mi+sum(w*f(x,'g') for w,x in zip(U,X));o['avail']=.87-P['risk']*((mi+P['ka']*.13)/(tot+P['ka'])-.13)  # risk=.35 matches how weakly past injuries predict future ones; 0 = same risk for everyone
-    ag=np.where(qb,1,np.clip(1-P['age']*(o.age.fillna(27)-27),.5,1.15));o['agef']=ag;o['c']=np.where(o.rate>0,(vn/(vn+k))*f(X[0],'vol')*W[0]/vw.clip(lower=1)/o.rate,0);o['mult']=X[0]['mult'].fillna(0);o['healthy']=o.rate*o.role*ag*np.where(qb,36,62)*17;o['proj']=o.rate*o.role*o.avail*ag*np.where(qb,36,62)*17;return o
+    pr=np.where(o.exp<=2,P['vp']+.55*np.exp(-o.pick/60),P['vp']);pr=pr+P['st']*pv*np.maximum(0,best-pr);r=gn/(gn+P['krole']);o['role']=r*sh+(1-r)*pr
+    sl=P['agep']*pv+P['age']*(1-pv);ag=np.where(qb,1,np.clip(1-sl*(o.age.fillna(27)-27),.4,1+P['yb']));o['agef']=ag;o['c']=np.where(o.rate>0,(vn/(vn+k))*f(X[0],'vol')*W[0]/vw.clip(lower=1)/o.rate,0);o['mult']=X[0]['mult'].fillna(0);o['healthy']=o.rate*o.role*ag*np.where(qb,36,62)*17;o['proj']=o.rate*o.role*o.avail*ag*np.where(qb,36,62)*17;return o
 def price(perf,pos,mk):
     r=perf.groupby(pos).rank(ascending=False,method='first').astype(int);return pd.Series([mk[p][min(i-1,len(mk[p])-1)] for i,p in zip(r,pos)],index=perf.index)
 def evaluate(y,mk,P=P0):
@@ -68,15 +70,3 @@ def evaluate(y,mk,P=P0):
     for m in('perf','pace','proj'):
         e=(price(o[m],o.pos,mk)-act);rh=np.mean([o[o.pos==p][[m,'next']].corr('spearman').iloc[0,1] for p in o.pos.unique()]);h=o.hurt;st=o.star;r.append((y,m,int(st.sum()),act[st].mean(),price(o[m],o.pos,mk)[st].mean(),e[st].abs().mean(),len(o),rh,e.abs().mean(),int(h.sum()),e[h].abs().mean(),e[h].mean(),o[h][[m,'next']].rank().corr().iloc[0,1]))
     return pd.DataFrame(r,columns='yr method n_star star_actual star_pred mae_star n rho mae n_hurt mae_hurt bias_hurt rho_hurt'.split())
-if __name__=='__main__':
-    import json
-    mk=json.load(open('out/data.json'))['market'];tr=(2020,2021,2022);te=(2023,2024,2025)
-    ev=lambda P,ys:pd.concat([evaluate(y,mk,P) for y in ys]).groupby('method')[['rho','mae','rho_hurt','mae_hurt','n_star','star_actual','star_pred','mae_star']].mean()
-    def obj(P):
-        x=ev(P,tr).loc['proj'];return -(x.rho+.3*x.rho_hurt-.01*x.mae-.003*x.mae_star)
-    P=dict(P0)
-    for rnd in range(3):
-        for key,vals in dict(st=(0,.25,.5,.75,1),q=(.15,.3,.5,.75,1),w2=(.3,.45,.6,.8),w3=(0,.15,.3,.5),kr=(100,300,600,1200),krole=(1,3,6,10,20),vp=(.05,.15,.25),age=(.015,.03,.045,.06,.08)).items():
-            sc=[(obj({**P,key:v}),v) for v in vals];P[key]=min(sc)[1]
-    print(P);print('TRAIN\n',ev(P,tr).round(3).to_string());print('TEST\n',ev(P,te).round(3).to_string())
-    json.dump(P,open('out/params.json','w'))
